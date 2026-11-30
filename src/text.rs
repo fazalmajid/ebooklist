@@ -28,11 +28,11 @@ pub fn push_unique(v: &mut Vec<String>, s: &str) {
 }
 
 pub fn utf16(b: &[u8], big_endian: bool) -> String {
-    let units = b.chunks_exact(2).map(|c| {
+    let units = b.as_chunks().0.iter().map(|&c| {
         if big_endian {
-            u16::from_be_bytes([c[0], c[1]])
+            u16::from_be_bytes(c)
         } else {
-            u16::from_le_bytes([c[0], c[1]])
+            u16::from_le_bytes(c)
         }
     });
     char::decode_utf16(units).map(|r| r.unwrap_or('\u{fffd}')).collect()

@@ -447,7 +447,7 @@ impl Pdf {
         let data = self.stream_data(&d, ind.stream?, None, 0)?;
         let mut rows = data.chunks_exact(row);
         let be = |b: &[u8]| b.iter().fold(0u64, |n, &c| n << 8 | c as u64);
-        'all: for pair in index.chunks_exact(2) {
+        'all: for pair in index.as_chunks::<2>().0 {
             for i in 0..pair[1] {
                 let Some(r) = rows.next() else { break 'all };
                 let Some(num) = pair[0].checked_add(i).and_then(|n| u32::try_from(n).ok()) else {

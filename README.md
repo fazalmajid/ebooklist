@@ -6,7 +6,7 @@ is spread across all available CPU cores.
 
 ## Building
 
-Requires a recent stable Rust toolchain (developed with 1.100) and a Unix-like
+Requires Rust 1.88 or later (developed with 1.100) and a Unix-like
 system.
 
     cargo build --release

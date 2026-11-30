@@ -2,6 +2,7 @@
 name = "ebooklist"
 version = "0.1.0"
 edition = "2021"
+rust-version = "1.88"
 description = "Recursively list ePub and PDF eBook metadata"
 
 [dependencies]

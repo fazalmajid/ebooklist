@@ -248,9 +248,9 @@ fn md5(data: &[u8]) -> [u8; 16] {
     const SHIFTS: [[u32; 4]; 4] = [[7, 12, 17, 22], [5, 9, 14, 20], [4, 11, 16, 23], [6, 10, 15, 21]];
     let k: [u32; 64] = std::array::from_fn(|i| (((i + 1) as f64).sin().abs() * 4294967296.0) as u32);
     let mut h: [u32; 4] = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476];
-    for chunk in pad(data, 64, false).chunks_exact(64) {
+    for chunk in pad(data, 64, false).as_chunks::<64>().0 {
         let w: [u32; 16] = std::array::from_fn(|i| {
-            u32::from_le_bytes([chunk[4 * i], chunk[4 * i + 1], chunk[4 * i + 2], chunk[4 * i + 3]])
+            u32::from_le_bytes(chunk.as_chunks().0[i])
         });
         let [mut a, mut b, mut c, mut d] = h;
         for i in 0..64 {
@@ -269,8 +269,8 @@ fn md5(data: &[u8]) -> [u8; 16] {
         }
     }
     let mut out = [0; 16];
-    for (o, x) in out.chunks_exact_mut(4).zip(h) {
-        o.copy_from_slice(&x.to_le_bytes());
+    for (o, x) in out.as_chunks_mut().0.iter_mut().zip(h) {
+        *o = x.to_le_bytes();
     }
     out
 }
@@ -312,10 +312,10 @@ const H384: [u64; 8] = [
 
 fn sha256(data: &[u8]) -> [u8; 32] {
     let mut h: [u32; 8] = std::array::from_fn(|i| (H512[i] >> 32) as u32);
-    for chunk in pad(data, 64, true).chunks_exact(64) {
+    for chunk in pad(data, 64, true).as_chunks::<64>().0 {
         let mut w = [0u32; 64];
-        for (x, b) in w.iter_mut().zip(chunk.chunks_exact(4)) {
-            *x = u32::from_be_bytes([b[0], b[1], b[2], b[3]]);
+        for (x, b) in w.iter_mut().zip(chunk.as_chunks().0) {
+            *x = u32::from_be_bytes(*b);
         }
         for i in 16..64 {
             let (x, y) = (w[i - 15], w[i - 2]);
@@ -343,17 +343,17 @@ fn sha256(data: &[u8]) -> [u8; 32] {
         }
     }
     let mut out = [0; 32];
-    for (o, x) in out.chunks_exact_mut(4).zip(h) {
-        o.copy_from_slice(&x.to_be_bytes());
+    for (o, x) in out.as_chunks_mut().0.iter_mut().zip(h) {
+        *o = x.to_be_bytes();
     }
     out
 }
 
 fn sha512_core(data: &[u8], mut h: [u64; 8]) -> [u8; 64] {
-    for chunk in pad(data, 128, true).chunks_exact(128) {
+    for chunk in pad(data, 128, true).as_chunks::<128>().0 {
         let mut w = [0u64; 80];
-        for (x, b) in w.iter_mut().zip(chunk.chunks_exact(8)) {
-            *x = b.iter().fold(0, |n, &c| n << 8 | c as u64);
+        for (x, b) in w.iter_mut().zip(chunk.as_chunks().0) {
+            *x = u64::from_be_bytes(*b);
         }
         for i in 16..80 {
             let (x, y) = (w[i - 15], w[i - 2]);
@@ -381,8 +381,8 @@ fn sha512_core(data: &[u8], mut h: [u64; 8]) -> [u8; 64] {
         }
     }
     let mut out = [0; 64];
-    for (o, x) in out.chunks_exact_mut(8).zip(h) {
-        o.copy_from_slice(&x.to_be_bytes());
+    for (o, x) in out.as_chunks_mut().0.iter_mut().zip(h) {
+        *o = x.to_be_bytes();
     }
     out
 }
@@ -434,7 +434,7 @@ impl Aes {
         let t = tables();
         let nk = key.len() / 4;
         let rounds = nk + 6;
-        let mut w: Vec<[u8; 4]> = key.chunks_exact(4).map(|c| [c[0], c[1], c[2], c[3]]).collect();
+        let mut w: Vec<[u8; 4]> = key.as_chunks().0.to_vec();
         let mut rcon = 1u8;
         for i in nk..4 * (rounds + 1) {
             let mut x = w[i - 1];
@@ -448,7 +448,7 @@ impl Aes {
             }
             w.push(std::array::from_fn(|j| x[j] ^ w[i - nk][j]));
         }
-        let round_keys = w.chunks_exact(4).map(|c| std::array::from_fn(|i| c[i / 4][i % 4])).collect();
+        let round_keys = w.as_chunks::<4>().0.iter().map(|c| std::array::from_fn(|i| c[i / 4][i % 4])).collect();
         Aes { round_keys, t }
     }
 
@@ -459,8 +459,8 @@ impl Aes {
             // SubBytes and ShiftRows
             s = std::array::from_fn(|i| self.t.sbox[s[(i + 4 * (i % 4)) % 16] as usize]);
             if r != last {
-                for c in s.chunks_exact_mut(4) {
-                    let a = [c[0], c[1], c[2], c[3]];
+                for c in s.as_chunks_mut::<4>().0 {
+                    let a = *c;
                     for i in 0..4 {
                         c[i] = gmul(a[i], 2) ^ gmul(a[(i + 1) % 4], 3) ^ a[(i + 2) % 4] ^ a[(i + 3) % 4];
                     }
@@ -479,8 +479,8 @@ impl Aes {
             s = std::array::from_fn(|i| self.t.inv[s[(i + 12 * (i % 4)) % 16] as usize]);
             s = xor(s, self.round_keys[r]);
             if r != 0 {
-                for c in s.chunks_exact_mut(4) {
-                    let a = [c[0] as usize, c[1] as usize, c[2] as usize, c[3] as usize];
+                for c in s.as_chunks_mut::<4>().0 {
+                    let a = c.map(usize::from);
                     for i in 0..4 {
                         c[i] = m14[a[i]] ^ m11[a[(i + 1) % 4]] ^ m13[a[(i + 2) % 4]] ^ m9[a[(i + 3) % 4]];
                     }
@@ -494,8 +494,7 @@ impl Aes {
     fn cbc_decrypt(&self, iv: &[u8; 16], data: &[u8]) -> Vec<u8> {
         let mut prev = *iv;
         let mut out = Vec::with_capacity(data.len());
-        for c in data.chunks_exact(16) {
-            let c: [u8; 16] = std::array::from_fn(|i| c[i]);
+        for &c in data.as_chunks().0 {
             out.extend_from_slice(&xor(self.decrypt(c), prev));
             prev = c;
         }
@@ -505,8 +504,8 @@ impl Aes {
     fn cbc_encrypt(&self, iv: &[u8; 16], data: &[u8]) -> Vec<u8> {
         let mut prev = *iv;
         let mut out = Vec::with_capacity(data.len());
-        for c in data.chunks_exact(16) {
-            prev = self.encrypt(xor(std::array::from_fn(|i| c[i]), prev));
+        for &c in data.as_chunks().0 {
+            prev = self.encrypt(xor(c, prev));
             out.extend_from_slice(&prev);
         }
         out
