@@ -1,0 +1,13 @@
+[package]
+name = "ebooklist"
+version = "0.1.0"
+edition = "2021"
+description = "Recursively list ePub and PDF eBook metadata"
+
+[dependencies]
+miniz_oxide = { version = "0.9.1", default-features = false, features = ["with-alloc"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
